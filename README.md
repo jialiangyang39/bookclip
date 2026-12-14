@@ -54,3 +54,16 @@ python3 -m unittest discover -s tests -v
 ## 许可 / License
 
 MIT
+
+## Batch mode & cover copy
+
+Plan a whole folder of briefs at once (already-published books in the
+ledger are skipped, so a daily job can point at a growing folder):
+
+```bash
+python -m bookclip batch briefs/ --out out/ --ledger published.json
+```
+
+Each book gets `storyboard.md`, `subtitles.srt`, and `cover.md` —
+cover headline taken from the hook line, plus a ready-to-post caption
+with hashtags. Nothing on the cover is invented beyond the brief.
