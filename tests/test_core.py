@@ -3,7 +3,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bookclip.core import check_ledger, load_brief, render_srt, render_storyboard
+from bookclip.cli import main as cli_main
+from bookclip.core import (
+    check_ledger,
+    load_brief,
+    render_cover_copy,
+    render_srt,
+    render_storyboard,
+)
 
 EXAMPLE = Path(__file__).parent.parent / "examples" / "santi.json"
 
@@ -47,6 +54,32 @@ class BookClipTest(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertTrue(check_ledger(brief, ledger))
+
+
+    def test_cover_copy_uses_hook(self):
+        brief = load_brief(EXAMPLE)
+        cover = render_cover_copy(brief)
+        self.assertIn(brief.scenes[0].narration.strip().rstrip("。！？!?"), cover)
+        self.assertIn("《三体》· 刘慈欣", cover)
+
+    def test_batch_skips_published(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "briefs"
+            src.mkdir()
+            (src / "santi.json").write_text(
+                EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+            ledger = Path(tmp) / "published.json"
+            ledger.write_text(
+                json.dumps([{"title": "三体", "author": "刘慈欣"}],
+                           ensure_ascii=False), encoding="utf-8")
+            out = Path(tmp) / "out"
+            rc = cli_main(["batch", str(src), "--out", str(out),
+                           "--ledger", str(ledger)])
+            self.assertEqual(rc, 0)
+            self.assertFalse((out / "santi").exists())
+            rc = cli_main(["batch", str(src), "--out", str(out)])
+            self.assertEqual(rc, 0)
+            self.assertTrue((out / "santi" / "cover.md").exists())
 
 
 if __name__ == "__main__":
