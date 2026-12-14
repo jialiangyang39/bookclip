@@ -145,3 +145,31 @@ def check_ledger(brief: Brief, ledger_path: str | Path) -> bool:
         e.get("title") == brief.title and e.get("author") == brief.author
         for e in entries
     )
+
+
+def render_cover_copy(brief: Brief) -> str:
+    """Cover text + post caption, derived only from the brief itself.
+
+    The hook line becomes the cover headline; nothing is invented, so
+    the cover never promises something the video does not say.
+    """
+    hook = brief.scenes[0].narration.strip().rstrip("。！？!?")
+    lines = [
+        f"# 《{brief.title}》封面与发布文案",
+        "",
+        "## 封面大字（取自钩子句）",
+        "",
+        hook,
+        "",
+        f"## 封面小字",
+        "",
+        f"《{brief.title}》· {brief.author}",
+        "",
+        "## 发布文案",
+        "",
+        f"{hook}。60 秒讲清《{brief.title}》为什么值得读。",
+    ]
+    if brief.tags:
+        lines += ["", " ".join(f"#{t}" for t in brief.tags)]
+    lines.append("")
+    return "\n".join(lines)
