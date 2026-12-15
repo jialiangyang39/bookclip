@@ -9,6 +9,7 @@ invent facts about a book: every spoken line comes from the brief.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,6 +28,42 @@ VISUAL_GUARDRAIL = (
 )
 
 
+# Pacing rule learned from a rhythm analysis of the first test render:
+# a single shot held past ~8 seconds drags, especially over dense
+# narration. Cap every beat at 8 seconds; a longer scene is split at
+# its midpoint (recursively, via equal parts) and the following beat
+# pushes in / changes shot scale instead of holding the same frame.
+MAX_BEAT_SECONDS = 8.0
+
+
+@dataclass
+class Beat:
+    index: int  # 1-based within its scene
+    narration: str
+    seconds: float
+    camera_zh: str  # 原景别 for the first beat, 推近/换景别 afterwards
+
+
+def _split_narration(text: str, parts: int) -> list[str]:
+    """Split narration into `parts` chunks, preferring punctuation
+    boundaries near each proportional split point."""
+    if parts == 1:
+        return [text]
+    cuts: list[int] = []
+    for k in range(1, parts):
+        ideal = round(len(text) * k / parts)
+        best = min(
+            range(max(1, ideal - 8), min(len(text) - 1, ideal + 8) + 1),
+            key=lambda i: (text[i - 1] not in "。！？；，、", abs(i - ideal)),
+        )
+        cuts.append(best)
+    chunks, prev = [], 0
+    for cut in cuts + [len(text)]:
+        chunks.append(text[prev:cut])
+        prev = cut
+    return chunks
+
+
 @dataclass
 class Scene:
     name: str
@@ -34,6 +71,28 @@ class Scene:
     narration: str
     visual: str
     seconds: float
+
+    @property
+    def beats(self) -> list[Beat]:
+        """Scene split into beats of at most MAX_BEAT_SECONDS each.
+
+        A scene over the cap is split into equal parts (midpoint for
+        two), so every beat is <= 8s and the total is preserved.
+        """
+        parts = max(1, math.ceil(self.seconds / MAX_BEAT_SECONDS))
+        each = round(self.seconds / parts, 1)
+        durations = [each] * parts
+        durations[-1] = round(self.seconds - each * (parts - 1), 1)
+        narrations = _split_narration(self.narration, parts)
+        return [
+            Beat(
+                index=i + 1,
+                narration=narrations[i],
+                seconds=durations[i],
+                camera_zh="原景别" if i == 0 else "中点推近/换景别",
+            )
+            for i in range(parts)
+        ]
 
 
 @dataclass
@@ -105,14 +164,25 @@ def render_storyboard(brief: Brief) -> str:
         "",
     ]
     for i, scene in enumerate(brief.scenes, 1):
+        beats = scene.beats
         lines += [
-            f"### 场{i} {scene.label_zh}（{scene.name}，约 {scene.seconds:.1f} 秒）",
-            "",
-            f"配音：{scene.narration}",
-            "",
-            f"画面提示词：{scene.visual} {VISUAL_GUARDRAIL}",
+            f"### 场{i} {scene.label_zh}（{scene.name}，约 {scene.seconds:.1f} 秒"
+            + (f"，拆 {len(beats)} 拍）" if len(beats) > 1 else "）"),
             "",
         ]
+        for beat in beats:
+            camera = (
+                ""
+                if beat.index == 1
+                else "Push in / change shot scale at the midpoint; "
+                "do not hold the previous framing. "
+            )
+            lines += [
+                f"- 拍{beat.index}（{beat.camera_zh}，约 {beat.seconds:.1f} 秒）",
+                f"  配音：{beat.narration}",
+                f"  画面提示词：{camera}{scene.visual} {VISUAL_GUARDRAIL}",
+            ]
+        lines.append("")
     if brief.tags:
         lines += ["## 标签", "", " ".join(f"#{t}" for t in brief.tags), ""]
     return "\n".join(lines)
@@ -127,11 +197,17 @@ def _srt_time(seconds: float) -> str:
 
 
 def render_srt(brief: Brief) -> str:
-    blocks, cursor = [], 0.0
-    for i, scene in enumerate(brief.scenes, 1):
-        start, end = cursor, cursor + scene.seconds
-        blocks.append(f"{i}\n{_srt_time(start)} --> {_srt_time(end)}\n{scene.narration}\n")
-        cursor = end
+    # One subtitle block per beat, so captions turn over with the
+    # midpoint push-in instead of sitting through a long scene.
+    blocks, cursor, i = [], 0.0, 0
+    for scene in brief.scenes:
+        for beat in scene.beats:
+            i += 1
+            start, end = cursor, cursor + beat.seconds
+            blocks.append(
+                f"{i}\n{_srt_time(start)} --> {_srt_time(end)}\n{beat.narration}\n"
+            )
+            cursor = end
     return "\n".join(blocks)
 
 
