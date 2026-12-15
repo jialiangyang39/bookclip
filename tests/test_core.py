@@ -82,5 +82,24 @@ class BookClipTest(unittest.TestCase):
             self.assertTrue((out / "santi" / "cover.md").exists())
 
 
+    def test_plan_missing_brief_returns_error_not_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rc = cli_main(["plan", str(Path(tmp) / "nope.json"),
+                           "--out", str(Path(tmp) / "out")])
+            self.assertEqual(rc, 1)
+
+    def test_batch_skips_invalid_brief_and_continues(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "briefs"
+            src.mkdir()
+            (src / "bad.json").write_text("{not json", encoding="utf-8")
+            (src / "santi.json").write_text(
+                EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+            out = Path(tmp) / "out"
+            rc = cli_main(["batch", str(src), "--out", str(out)])
+            self.assertEqual(rc, 0)
+            self.assertTrue((out / "santi" / "storyboard.md").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
