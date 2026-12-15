@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-15 (pacing)
+- Beat cap: no single shot over 8 seconds. A scene allocated more
+  than 8s is split at its midpoint into equal beats (more beats for
+  very long scenes), later beats annotated push-in / change shot
+  scale; narration and SRT blocks split with the beats, total
+  duration unchanged. Rule from a rhythm analysis of the first test
+  render (one 10.4s shot over the densest narration dragged).
+- Tests: 13 passing (added beat-cap coverage).
+
 ## 2026-12-15
 - Friendlier CLI errors: a missing or malformed brief now prints a
   one-line error and exits 1 instead of a traceback; batch mode skips
