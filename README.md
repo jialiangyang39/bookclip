@@ -37,6 +37,7 @@ python3 -m bookclip plan examples/santi.json --ledger published_books.json
 
 - `storyboard.md` — 纯配音稿（可直接喂 TTS）、六场分镜与画面提示词、标签
 - `subtitles.srt` — 按配音字数比例分配时间的字幕轨
+- `cover.md` — 封面大字（取自钩子句）与发布文案
 
 ## 测试 / Tests
 
