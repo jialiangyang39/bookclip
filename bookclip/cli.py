@@ -31,7 +31,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "batch":
         return _batch(args)
 
-    brief = load_brief(args.brief, target_seconds=args.seconds)
+    try:
+        brief = load_brief(args.brief, target_seconds=args.seconds)
+    except (OSError, ValueError) as e:
+        print(f"error: cannot load brief {args.brief}: {e}", file=sys.stderr)
+        return 1
     if args.ledger and check_ledger(brief, args.ledger):
         print(f"already published, skipping: 《{brief.title}》{brief.author}")
         return 2
@@ -58,9 +62,14 @@ def _batch(args) -> int:
     if not briefs:
         print(f"no brief JSON files in {args.directory}")
         return 1
-    done = skipped = 0
+    done = skipped = failed = 0
     for path in briefs:
-        brief = load_brief(path, target_seconds=args.seconds)
+        try:
+            brief = load_brief(path, target_seconds=args.seconds)
+        except (OSError, ValueError) as e:
+            print(f"skip (invalid brief): {path.name}: {e}", file=sys.stderr)
+            failed += 1
+            continue
         if args.ledger and check_ledger(brief, args.ledger):
             print(f"skip (published): 《{brief.title}》")
             skipped += 1
@@ -72,8 +81,8 @@ def _batch(args) -> int:
         (out / "cover.md").write_text(render_cover_copy(brief), encoding="utf-8")
         print(f"planned: 《{brief.title}》-> {out}/")
         done += 1
-    print(f"batch done: {done} planned, {skipped} skipped")
-    return 0
+    print(f"batch done: {done} planned, {skipped} skipped, {failed} failed")
+    return 1 if failed and not done else 0
 
 
 if __name__ == "__main__":
