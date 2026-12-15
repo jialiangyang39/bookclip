@@ -5,6 +5,8 @@ from pathlib import Path
 
 from bookclip.cli import main as cli_main
 from bookclip.core import (
+    MAX_BEAT_SECONDS,
+    Scene,
     check_ledger,
     load_brief,
     render_cover_copy,
@@ -27,7 +29,8 @@ class BookClipTest(unittest.TestCase):
         board = render_storyboard(brief)
         self.assertIn("《三体》", board)
         self.assertIn(brief.narration, board)
-        self.assertEqual(board.count("No text, letters, symbols"), 6)
+        total_beats = sum(len(s.beats) for s in brief.scenes)
+        self.assertEqual(board.count("No text, letters, symbols"), total_beats)
 
     def test_srt_is_contiguous_and_ends_at_target(self):
         brief = load_brief(EXAMPLE)
@@ -81,6 +84,38 @@ class BookClipTest(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertTrue((out / "santi" / "cover.md").exists())
 
+
+    def test_long_scene_splits_at_midpoint_with_push_in(self):
+        scene = Scene("theme", "主题", "第一句话讲背景。第二句话讲转折，"
+                      "第三句话讲后果。", "visual", 12.6)
+        beats = scene.beats
+        self.assertEqual(len(beats), 2)
+        self.assertTrue(all(b.seconds <= MAX_BEAT_SECONDS for b in beats))
+        self.assertAlmostEqual(sum(b.seconds for b in beats), 12.6, places=6)
+        self.assertEqual(beats[0].camera_zh, "原景别")
+        self.assertIn("推近/换景别", beats[1].camera_zh)
+        self.assertEqual("".join(b.narration for b in beats), scene.narration)
+
+    def test_very_long_scene_every_beat_within_cap(self):
+        scene = Scene("conflict", "冲突", "很长的一场配音。" * 10, "visual", 25.0)
+        beats = scene.beats
+        self.assertGreaterEqual(len(beats), 4)
+        self.assertTrue(all(b.seconds <= MAX_BEAT_SECONDS for b in beats))
+        self.assertAlmostEqual(sum(b.seconds for b in beats), 25.0, places=6)
+
+    def test_short_scene_stays_single_beat(self):
+        scene = Scene("hook", "钩子", "一句话。", "visual", 8.0)
+        self.assertEqual(len(scene.beats), 1)
+        self.assertEqual(scene.beats[0].seconds, 8.0)
+
+    def test_example_brief_beats_all_within_cap(self):
+        brief = load_brief(EXAMPLE)
+        for scene in brief.scenes:
+            for beat in scene.beats:
+                self.assertLessEqual(beat.seconds, MAX_BEAT_SECONDS)
+        board = render_storyboard(brief)
+        if any(len(s.beats) > 1 for s in brief.scenes):
+            self.assertIn("中点推近/换景别", board)
 
     def test_plan_missing_brief_returns_error_not_traceback(self):
         with tempfile.TemporaryDirectory() as tmp:
