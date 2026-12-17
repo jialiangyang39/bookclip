@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-17
+- Duration labels follow `--seconds`: storyboard title and cover
+  caption no longer hardcode "60 秒" when a different target duration
+  is planned; non-positive target durations are rejected.
+- A malformed published-books ledger now prints a one-line error and
+  exits 1 instead of a traceback (plan and batch).
+- Tests: 16 passing (added duration-label, target validation, and
+  malformed-ledger coverage).
+
 ## 2026-12-15 (pacing)
 - Beat cap: no single shot over 8 seconds. A scene allocated more
   than 8s is split at its midpoint into equal beats (more beats for
