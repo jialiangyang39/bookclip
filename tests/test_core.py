@@ -123,6 +123,25 @@ class BookClipTest(unittest.TestCase):
                            "--out", str(Path(tmp) / "out")])
             self.assertEqual(rc, 1)
 
+    def test_non_default_duration_labels_follow_target(self):
+        brief = load_brief(EXAMPLE, target_seconds=30)
+        self.assertIn("30 秒推荐视频", render_storyboard(brief))
+        self.assertIn("30 秒讲清", render_cover_copy(brief))
+        self.assertNotIn("60 秒", render_storyboard(brief))
+
+    def test_non_positive_target_seconds_rejected(self):
+        for bad in (0, -5):
+            with self.assertRaises(ValueError):
+                load_brief(EXAMPLE, target_seconds=bad)
+
+    def test_malformed_ledger_returns_error_not_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "published.json"
+            ledger.write_text("{not json", encoding="utf-8")
+            rc = cli_main(["plan", str(EXAMPLE), "--out",
+                           str(Path(tmp) / "out"), "--ledger", str(ledger)])
+            self.assertEqual(rc, 1)
+
     def test_batch_skips_invalid_brief_and_continues(self):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "briefs"
