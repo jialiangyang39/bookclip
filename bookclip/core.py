@@ -123,6 +123,8 @@ def _allocate_seconds(narrations: list[str], target: float) -> list[float]:
 
 
 def load_brief(path: str | Path, target_seconds: float = 60.0) -> Brief:
+    if target_seconds <= 0:
+        raise ValueError(f"target_seconds must be positive, got {target_seconds}")
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     for field in ("title", "author", "scenes"):
         if not data.get(field):
@@ -151,7 +153,7 @@ def load_brief(path: str | Path, target_seconds: float = 60.0) -> Brief:
 
 def render_storyboard(brief: Brief) -> str:
     lines = [
-        f"# 《{brief.title}》60 秒推荐视频 — 文案与分镜",
+        f"# 《{brief.title}》{brief.total_seconds:.0f} 秒推荐视频 — 文案与分镜",
         "",
         f"作者：{brief.author}",
         f"配音稿字数：{len(brief.narration)} 字，目标时长 {brief.total_seconds:.0f} 秒",
@@ -243,7 +245,7 @@ def render_cover_copy(brief: Brief) -> str:
         "",
         "## 发布文案",
         "",
-        f"{hook}。60 秒讲清《{brief.title}》为什么值得读。",
+        f"{hook}。{brief.total_seconds:.0f} 秒讲清《{brief.title}》为什么值得读。",
     ]
     if brief.tags:
         lines += ["", " ".join(f"#{t}" for t in brief.tags)]

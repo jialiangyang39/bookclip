@@ -36,7 +36,12 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValueError) as e:
         print(f"error: cannot load brief {args.brief}: {e}", file=sys.stderr)
         return 1
-    if args.ledger and check_ledger(brief, args.ledger):
+    try:
+        published = bool(args.ledger and check_ledger(brief, args.ledger))
+    except (OSError, ValueError) as e:
+        print(f"error: cannot read ledger {args.ledger}: {e}", file=sys.stderr)
+        return 1
+    if published:
         print(f"already published, skipping: 《{brief.title}》{brief.author}")
         return 2
     out = Path(args.out)
@@ -70,7 +75,13 @@ def _batch(args) -> int:
             print(f"skip (invalid brief): {path.name}: {e}", file=sys.stderr)
             failed += 1
             continue
-        if args.ledger and check_ledger(brief, args.ledger):
+        try:
+            published = bool(args.ledger and check_ledger(brief, args.ledger))
+        except (OSError, ValueError) as e:
+            print(f"error: cannot read ledger {args.ledger}: {e}",
+                  file=sys.stderr)
+            return 1
+        if published:
             print(f"skip (published): 《{brief.title}》")
             skipped += 1
             continue
